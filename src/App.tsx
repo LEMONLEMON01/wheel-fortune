@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
-function escapeXml(s: string) {
-  return s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;')
-}
-
 function randomInt(min: number, maxInclusive: number) {
   const lo = Math.ceil(min)
   const hi = Math.floor(maxInclusive)
@@ -22,18 +13,23 @@ type PrizeTypeId =
   | 'sticker-3'
   | 'sticker-4'
   | 'sticker-5'
+  | 'sticker-6'
+  | 'sticker-7'
+  | 'sticker-8'
   | 'postcard-1'
   | 'postcard-2'
   | 'postcard-3'
   | 'postcard-4'
   | 'postcard-5'
-  | 'special'
+  | 'postcard-6'
+  | 'postcard-7'
+  | 'postcard-8'
 
 type PrizeType = {
   id: PrizeTypeId
   label: string
-  color: string
-  imageBg: { a: string; b: string }
+  /** Картинка товара из `public/` для сегмента колеса и модалки */
+  wheelImage: string
 }
 
 type SpinResult = {
@@ -44,49 +40,139 @@ type SpinResult = {
 type StorageShape = {
   pool: PrizeTypeId[]
   history: SpinResult[]
+  countsConfig?: Partial<Record<PrizeTypeId, number>>
 }
 
-const STORAGE_KEY = 'gamble.wheel.v1'
-const TOTAL_SPINS = 100
+const STORAGE_KEY = 'gamble.wheel.v4'
+const RESULT_SOUND_SRC = '/sound-1.mp3'
+const SPIN_SOUND_SRC = '/sound-2.mp3'
 
 const PRIZES: PrizeType[] = [
-  { id: 'sticker-1', label: 'Наклейка 1', color: '#fb90bd', imageBg: { a: '#7c3aed', b: '#06b6d4' } },
-  { id: 'sticker-2', label: 'Наклейка 2', color: '#93cefe', imageBg: { a: '#2563eb', b: '#22c55e' } },
-  { id: 'sticker-3', label: 'Наклейка 3', color: '#ffdaa1', imageBg: { a: '#06b6d4', b: '#a78bfa' } },
-  { id: 'sticker-4', label: 'Наклейка 4', color: '#eeacff', imageBg: { a: '#f97316', b: '#f43f5e' } },
-  { id: 'sticker-5', label: 'Наклейка 5', color: '#b9aeff', imageBg: { a: '#22c55e', b: '#06b6d4' } },
-  { id: 'postcard-1', label: 'Открытка 1', color: '#ffd79a', imageBg: { a: '#e11d48', b: '#f97316' } },
-  { id: 'postcard-2', label: 'Открытка 2', color: '#c4ffb0', imageBg: { a: '#f59e0b', b: '#7c3aed' } },
-  { id: 'postcard-3', label: 'Открытка 3', color: '#aad3ff', imageBg: { a: '#14b8a6', b: '#2563eb' } },
-  { id: 'postcard-4', label: 'Открытка 4', color: '#ffa4cb', imageBg: { a: '#8b5cf6', b: '#22c55e' } },
-  { id: 'postcard-5', label: 'Открытка 5', color: '#a0ffdf', imageBg: { a: '#0ea5e9', b: '#a3e635' } },
-  { id: 'special', label: 'Специальный приз', color: '#fd3590', imageBg: { a: '#111827', b: '#7c3aed' } },
+  {
+    id: 'sticker-1',
+    label: 'Наклейка Чиикава',
+    wheelImage: '/chiikawa-food-badge.png',
+  },
+  {
+    id: 'sticker-2',
+    label: 'Наклейка Хачиваре',
+    wheelImage: '/hachiware-food-badge.png',
+  },
+  {
+    id: 'sticker-3',
+    label: 'Наклейка Момонга',
+    wheelImage: '/momonga-food-badge.png',
+  },
+  {
+    id: 'sticker-4',
+    label: 'Наклейка Усаги',
+    wheelImage: '/usagi-food-badge.png',
+  },
+  {
+    id: 'sticker-5',
+    label: 'Наклейка Чиикава',
+    wheelImage: '/chiikawa-dress-badge.png',
+  },
+  {
+    id: 'sticker-6',
+    label: 'Наклейка Хачиваре',
+    wheelImage: '/hachiware-dress-badge.png',
+  },
+  {
+    id: 'sticker-7',
+    label: 'Наклейка Момонга',
+    wheelImage: '/momonga-dress-badge.png',
+  },
+  {
+    id: 'sticker-8',
+    label: 'Наклейка Усаги',
+    wheelImage: '/usagi-dress-badge.png',
+  },
+  {
+    id: 'postcard-1',
+    label: 'Открытка Чиикава',
+    wheelImage: '/chiikawa-dress-illustration.png',
+  },
+  {
+    id: 'postcard-2',
+    label: 'Открытка Хачиваре',
+    wheelImage: '/hachiware-dress-illustration.png',
+  },
+  {
+    id: 'postcard-3',
+    label: 'Открытка Момонга',
+    wheelImage: '/momonga-dress-illustration.png',
+  },
+  {
+    id: 'postcard-4',
+    label: 'Открытка Усаги',
+    wheelImage: '/usagi-dress-illustration.png',
+  },
+  {
+    id: 'postcard-5',
+    label: 'Открытка Чиикава',
+    wheelImage: '/chiikawa-food-ill.png',
+  },
+  {
+    id: 'postcard-6',
+    label: 'Открытка Хачиваре',
+    wheelImage: '/hachiware-food-ill.png',
+  },
+  {
+    id: 'postcard-7',
+    label: 'Открытка Момонга',
+    wheelImage: '/momonga-food-ill.png',
+  },
+  {
+    id: 'postcard-8',
+    label: 'Открытка Усаги',
+    wheelImage: '/usagi-food-ill.png',
+  },
 ]
 
 const PRIZE_BY_ID = new Map(PRIZES.map((p) => [p.id, p]))
+const VALID_PRIZE_IDS = new Set<PrizeTypeId>(PRIZES.map((p) => p.id))
 
-function safeParseJson<T>(value: string | null): T | null {
-  if (!value) return null
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return null
+function countForPrizeId(id: PrizeTypeId): number {
+  if (id.startsWith('sticker-')) {
+    const n = Number(id.slice('sticker-'.length))
+    if (n >= 1 && n <= 4) return 15
+    if (n >= 5 && n <= 8) return 18
   }
+  if (id.startsWith('postcard-')) return 3
+  return 0
 }
 
-function createDefaultPool(): PrizeTypeId[] {
-  const ids = PRIZES.filter((p) => p.id !== 'special').map((p) => p.id)
-  const base = Math.floor((TOTAL_SPINS - 1) / ids.length) // 99 / 10 = 9
-  const remainder = (TOTAL_SPINS - 1) - base * ids.length // 9
+function getDefaultCounts(): Record<PrizeTypeId, number> {
+  const o = {} as Record<PrizeTypeId, number>
+  for (const p of PRIZES) {
+    o[p.id] = countForPrizeId(p.id)
+  }
+  return o
+}
 
+function mergeCountsConfig(
+  saved: Partial<Record<PrizeTypeId, number>> | undefined,
+): Record<PrizeTypeId, number> {
+  const def = getDefaultCounts()
+  if (!saved) return def
+  const next = { ...def }
+  for (const p of PRIZES) {
+    const v = saved[p.id]
+    if (v !== undefined && Number.isFinite(Number(v))) {
+      next[p.id] = Math.max(0, Math.floor(Number(v)))
+    }
+  }
+  return next
+}
+
+function buildPoolFromCounts(counts: Record<PrizeTypeId, number>): PrizeTypeId[] {
   const pool: PrizeTypeId[] = []
-  ids.forEach((id, idx) => {
-    const count = base + (idx < remainder ? 1 : 0) // 10 первых 9 типов получат +1
-    for (let i = 0; i < count; i++) pool.push(id)
-  })
+  for (const p of PRIZES) {
+    const n = Math.max(0, Math.floor(Number(counts[p.id] ?? 0)))
+    for (let i = 0; i < n; i++) pool.push(p.id)
+  }
 
-  pool.push('special')
-  // перемешаем для более “честного” распределения во времени
   for (let i = pool.length - 1; i > 0; i--) {
     const j = randomInt(0, i)
     const tmp = pool[i]!
@@ -97,44 +183,13 @@ function createDefaultPool(): PrizeTypeId[] {
   return pool
 }
 
-function makePrizeImageDataUrl(prize: PrizeType) {
-  const text = '#ffffff'
-  const sub = 'rgba(255,255,255,0.8)'
-  const a = prize.imageBg.a
-  const b = prize.imageBg.b
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${a}"/>
-      <stop offset="1" stop-color="${b}"/>
-    </linearGradient>
-    <radialGradient id="r" cx="0.8" cy="0.2" r="0.8">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-      <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#000000" flood-opacity="0.25"/>
-    </filter>
-  </defs>
-  <rect width="1600" height="900" fill="url(#g)"/>
-  <rect width="1600" height="900" fill="url(#r)"/>
-  <g filter="url(#shadow)">
-    <rect x="150" y="170" width="1300" height="560" rx="36" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.22)"/>
-  </g>
-  <text x="220" y="300" fill="${sub}" font-family="system-ui, Segoe UI, Roboto, Arial" font-size="38" font-weight="700">
-    Ваш приз
-  </text>
-  <text x="220" y="430" fill="${text}" font-family="system-ui, Segoe UI, Roboto, Arial" font-size="96" font-weight="900">
-    ${escapeXml(prize.label)}
-  </text>
-  <text x="220" y="520" fill="${sub}" font-family="system-ui, Segoe UI, Roboto, Arial" font-size="30" font-weight="600">
-    Минус 1 попытка этого типа
-  </text>
-</svg>`
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+function safeParseJson<T>(value: string | null): T | null {
+  if (!value) return null
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return null
+  }
 }
 
 function countsFromPool(pool: PrizeTypeId[]) {
@@ -162,14 +217,23 @@ function describeArc(cx: number, cy: number, r: number, startAngle: number, endA
 }
 
 function App() {
+  const [countsConfig, setCountsConfig] = useState<Record<PrizeTypeId, number>>(() => {
+    const saved = safeParseJson<StorageShape>(localStorage.getItem(STORAGE_KEY))
+    return mergeCountsConfig(saved?.countsConfig)
+  })
+
   const [pool, setPool] = useState<PrizeTypeId[]>(() => {
     const saved = safeParseJson<StorageShape>(localStorage.getItem(STORAGE_KEY))
-    return saved?.pool?.length ? saved.pool : createDefaultPool()
+    const cleaned = saved?.pool?.filter((id) => VALID_PRIZE_IDS.has(id)) ?? []
+    if (cleaned.length) return cleaned
+    const counts = mergeCountsConfig(saved?.countsConfig)
+    return buildPoolFromCounts(counts)
   })
 
   const [history, setHistory] = useState<SpinResult[]>(() => {
     const saved = safeParseJson<StorageShape>(localStorage.getItem(STORAGE_KEY))
-    return Array.isArray(saved?.history) ? saved!.history : []
+    if (!Array.isArray(saved?.history)) return []
+    return saved.history.filter((h) => VALID_PRIZE_IDS.has(h.prizeId))
   })
 
   const [isSpinning, setIsSpinning] = useState(false)
@@ -179,6 +243,8 @@ function App() {
 
   const pendingWinnerIdRef = useRef<PrizeTypeId | null>(null)
   const pendingWinnerIndexRef = useRef<number | null>(null)
+  const resultSoundRef = useRef<HTMLAudioElement | null>(null)
+  const spinSoundRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     localStorage.setItem(
@@ -186,19 +252,27 @@ function App() {
       JSON.stringify({
         pool,
         history,
+        countsConfig,
       }),
     )
-  }, [pool, history])
+  }, [pool, history, countsConfig])
 
   const canSpin = pool.length > 0 && !isSpinning
 
   const counts = useMemo(() => countsFromPool(pool), [pool])
+
+  const sessionTotal = pool.length + history.length
 
   const remainingCountLabel = useMemo(() => {
     const n = pool.length
     if (n === 0) return 'Прокрутки закончились'
     return `Осталось прокруток: ${n}`
   }, [pool.length])
+
+  const countsSum = useMemo(
+    () => PRIZES.reduce((s, p) => s + Math.max(0, Math.floor(countsConfig[p.id] ?? 0)), 0),
+    [countsConfig],
+  )
 
   const segments = useMemo(() => {
     const total = pool.length
@@ -229,8 +303,34 @@ function App() {
     setWinnerId(null)
   }
 
-  function resetAll() {
-    setPool(createDefaultPool())
+  function stopSpinSound() {
+    try {
+      const a = spinSoundRef.current
+      if (a) {
+        a.pause()
+        a.currentTime = 0
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function playSpinSound() {
+    try {
+      if (!spinSoundRef.current) {
+        spinSoundRef.current = new Audio(SPIN_SOUND_SRC)
+        spinSoundRef.current.loop = true
+      }
+      spinSoundRef.current.currentTime = 0
+      void spinSoundRef.current.play()
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function startRoundFromConfig() {
+    stopSpinSound()
+    setPool(buildPoolFromCounts(countsConfig))
     setHistory([])
     setWinnerId(null)
     pendingWinnerIdRef.current = null
@@ -238,6 +338,10 @@ function App() {
     setIsSpinning(false)
     setTransitionMs(0)
     setRotationDeg(0)
+  }
+
+  function resetAll() {
+    startRoundFromConfig()
   }
 
   function spin() {
@@ -249,6 +353,7 @@ function App() {
     if (!seg) return
 
     setIsSpinning(true)
+    playSpinSound()
     pendingWinnerIdRef.current = prizeId
     pendingWinnerIndexRef.current = pickIndex
 
@@ -275,14 +380,26 @@ function App() {
     const prizeId = pendingWinnerIdRef.current
     const pickIndex = pendingWinnerIndexRef.current
     if (!prizeId || pickIndex == null) {
+      stopSpinSound()
       setIsSpinning(false)
       return
     }
 
+    stopSpinSound()
     pendingWinnerIdRef.current = null
     pendingWinnerIndexRef.current = null
     setIsSpinning(false)
     setWinnerId(prizeId)
+
+    try {
+      if (!resultSoundRef.current) {
+        resultSoundRef.current = new Audio(RESULT_SOUND_SRC)
+      }
+      resultSoundRef.current.currentTime = 0
+      void resultSoundRef.current.play()
+    } catch {
+      /* автовоспроизведение может быть заблокировано браузером */
+    }
 
     setHistory((prev) => [{ prizeId, at: Date.now() }, ...prev])
     setPool((prev) => {
@@ -311,15 +428,29 @@ function App() {
                 onTransitionEnd={onWheelTransitionEnd}
               >
                 <svg viewBox="0 0 200 200" className="wheelSvg" aria-label="Барабан призов">
+                  <defs>
+                    {segments.map((s) => {
+                      const d = describeArc(100, 100, 94, s.startAngle, s.endAngle)
+                      return (
+                        <clipPath key={s.prize.id} id={`wheel-clip-${s.prize.id}`}>
+                          <path d={d} />
+                        </clipPath>
+                      )
+                    })}
+                  </defs>
                   {segments.map((s) => {
-                    const d = describeArc(100, 100, 94, s.startAngle, s.endAngle)
+                    const clipId = `wheel-clip-${s.prize.id}`
                     return (
-                      <path
-                        key={s.prize.id}
-                        d={d}
-                        fill={colorMix(s.prize.color, '#ffffff', 0.2)}
-                        stroke="none"
-                      />
+                      <g key={s.prize.id} clipPath={`url(#${clipId})`}>
+                        <image
+                          href={s.prize.wheelImage}
+                          x={0}
+                          y={0}
+                          width={200}
+                          height={200}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </g>
                     )
                   })}
                   <circle
@@ -349,7 +480,7 @@ function App() {
                     fontFamily="'Comic Sans MS', 'Trebuchet MS', 'Segoe UI', sans-serif"
                     fontWeight="650"
                   >
-                    {pool.length}/100
+                    {pool.length}/{sessionTotal || countsSum}
                   </text>
                 </svg>
               </div>
@@ -377,7 +508,38 @@ function App() {
           </header>
 
           <div className="hint">
-            Нажмите <b>«Крутить»</b>, чтобы выбрать приз. Всего <b>100</b> прокруток; после остановки шанс этого типа уменьшается на 1.
+            Нажмите <b>«Крутить»</b>, чтобы выбрать приз. В текущем раунде всего{' '}
+            <b>{sessionTotal || countsSum}</b> прокруток; после остановки шанс этого типа уменьшается на 1.
+          </div>
+
+          <div className="inventoryPanel">
+            <div className="inventoryHeader">
+              <div className="inventoryTitle">Количество товаров</div>
+              <div className="inventoryMeta">
+                В настройках: <b>{countsSum}</b> шт.
+              </div>
+            </div>
+            <p className="inventoryHint">
+              Задайте число для каждого типа, затем нажмите «Начать розыгрыш» — пул и история обнулятся и
+              начнётся новый раунд. «Сбросить» использует те же числа из таблицы.
+            </p>
+            <div className="inventoryActions">
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => setCountsConfig(getDefaultCounts())}
+              >
+                Числа по умолчанию
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={startRoundFromConfig}
+                disabled={isSpinning || countsSum === 0}
+              >
+                Начать розыгрыш
+              </button>
+            </div>
           </div>
 
           <div className="panelHeader">
@@ -394,7 +556,7 @@ function App() {
               history.slice(0, 30).map((h) => (
                 <div className="historyRow" key={`${h.prizeId}-${h.at}`}>
                   <div className="historyLeft">
-                    <div className="historyBadge">{h.prizeId === 'special' ? '★' : h.prizeId.split('-')[1]}</div>
+                    <div className="historyBadge">{formatPrizeBadge(h.prizeId)}</div>
                     <div className="historyLabel">{PRIZE_BY_ID.get(h.prizeId)?.label ?? h.prizeId}</div>
                   </div>
                   <div className="historyTime">
@@ -411,10 +573,31 @@ function App() {
               return (
                 <div className="countRow" key={p.id}>
                   <div className="countLeft">
-                    <span className="swatch" style={{ background: p.color }} aria-hidden="true" />
+                    <img className="swatchImg" src={p.wheelImage} alt="" aria-hidden="true" />
                     <span className="countLabel">{p.label}</span>
                   </div>
-                  <span className="countVal">{c}</span>
+                  <div className="countRowRight">
+                    <label className="countField">
+                      <span className="countFieldLabel">в розыгрыше</span>
+                      <input
+                        className="countInput"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={countsConfig[p.id] ?? 0}
+                        onChange={(e) => {
+                          const v = Number(e.target.value)
+                          setCountsConfig((prev) => ({
+                            ...prev,
+                            [p.id]: Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0,
+                          }))
+                        }}
+                      />
+                    </label>
+                    <span className="countVal" title="Осталось в текущем раунде">
+                      ост. {c}
+                    </span>
+                  </div>
                 </div>
               )
             })}
@@ -432,7 +615,7 @@ function App() {
               </button>
             </div>
             <div className="modalBody">
-              <img className="prizeImg" src={makePrizeImageDataUrl(winner)} alt={winner.label} />
+              <img className="prizeImg" src={winner.wheelImage} alt={winner.label} />
               <div className="prizeText">
                 <div className="prizeName">{winner.label}</div>
                 <div className="prizeSub">Можно крутить дальше. Всего осталось: {pool.length}.</div>
@@ -455,24 +638,8 @@ function App() {
 
 export default App
 
-function colorMix(hex: string, hex2: string, t: number) {
-  const a = parseHex(hex)
-  const b = parseHex(hex2)
-  const mix = {
-    r: Math.round(a.r + (b.r - a.r) * t),
-    g: Math.round(a.g + (b.g - a.g) * t),
-    b: Math.round(a.b + (b.b - a.b) * t),
-  }
-  return `rgb(${mix.r} ${mix.g} ${mix.b})`
-}
-
-function parseHex(hex: string) {
-  const h = hex.replace('#', '').trim()
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const n = Number.parseInt(full, 16)
-  return {
-    r: (n >> 16) & 255,
-    g: (n >> 8) & 255,
-    b: n & 255,
-  }
+function formatPrizeBadge(id: PrizeTypeId): string {
+  if (id.startsWith('sticker-')) return `Н${id.slice('sticker-'.length)}`
+  if (id.startsWith('postcard-')) return `О${id.slice('postcard-'.length)}`
+  return id
 }
